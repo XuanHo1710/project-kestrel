@@ -1,0 +1,54 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: kestrel
+      POSTGRES_PASSWORD: kestrel
+      POSTGRES_DB: kestrel
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kestrel -h localhost"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  server:
+    build: ./server
+    environment:
+      DATABASE_URL: postgres://kestrel:kestrel@db:5432/kestrel
+      INGEST_API_KEY: ${INGEST_API_KEY:?Copy .env.sample to .env first}
+      ZAI_API_KEY: ${ZAI_API_KEY:-}
+      ZAI_BASE_URL: ${ZAI_BASE_URL:-https://api.z.ai/api/paas/v4}
+      ZAI_MODELS: ${ZAI_MODELS:-glm-4.7-flash,glm-4.5-flash}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Runs once and exits: docker compose run --rm job
+  job:
+    build: ./job
+    profiles: [job]
+    environment:
+      API_URL: http://server:3000
+      API_KEY: ${INGEST_API_KEY}
+      MAX_ARTICLES: ${MAX_ARTICLES:-}
+      DOCS_DIR: /docs
+    volumes:
+      - ./docs:/docs
+    depends_on:
+      server:
+        condition: service_healthy
+
+volumes:
+  db:
