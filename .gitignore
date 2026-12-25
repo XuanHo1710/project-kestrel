@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.models/
+.env
+__pycache__/
+.pytest_cache/
+*.tsbuildinfo
+test-results/
+playwright-report/
+
+# Markdown written by the job
+/docs/
